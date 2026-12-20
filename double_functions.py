@@ -27,25 +27,25 @@ def defined_interval_edges(interval:Interval,interval_style:str):
             return Interval(interval.start,interval.end,left_open=False,right_open=True)
         case _:
             raise ValueError
-            
+
 def get_piecewise_function_info(function1:str,function1_a:int, function1_b:int,function2:str ,function2_a: int, function2_b:int,interval_style1,interval_style2):
-    # domain of single functions    
+    # domain of single functions
         #defining intervals before intersections with the conditions
     interval1=Interval(function1_a,function1_b)
     defined_interval1=defined_interval_edges(interval1,interval_style1)
     interval2=Interval(function2_a,function2_b)
     defined_interval2=defined_interval_edges(interval2,interval_style2)
-        #intersections with conditions    
+        #intersections with conditions
     intersection1=Intersection(continuous_domain(sympify(function1),x,S.Reals),defined_interval1)
     intersection2=Intersection(continuous_domain(sympify(function2),x,S.Reals),defined_interval2)
     print(f"domain of f1(x):{intersection1}")
     print(f"domain of f2(x):{intersection2}")
     double_function_domain=Union(intersection1,intersection2)
     print(f"full domain:{double_function_domain}")
-    
+
     piecewise_function = Piecewise(
-    (sympify(function1), Contains(x,Interval(function1_a,function1_b))), 
-    (sympify(function2), Contains(x,Interval(function2_a,function2_b)))  
+    (sympify(function1), Contains(x,defined_interval1)),
+    (sympify(function2), Contains(x,defined_interval2))
     )
     print(piecewise_function)
 
@@ -54,14 +54,14 @@ def get_piecewise_function_info(function1:str,function1_a:int, function1_b:int,f
 def calculate_domain_and_border_limits2(expr,domain)->List:
     response = []
     limits = {}
-    
+
     # Check if the domain is an interval or union of intervals
     if isinstance(domain, Interval):
         # Single interval
         if domain.left_open:
             if "oo" not in str(domain.start):
-                limits[f'limit_at_{domain.start}'] = sympy.limit(expr, x, domain.start, dir='-')
-                response.append(f"limite à gauche en {domain.start} : {limits[f'limit_at_{domain.start}']}")
+                limits[f'limit_at_{domain.start}'] = sympy.limit(expr, x, domain.start, dir='+')
+                response.append(f"limite à droite en {domain.start} : {limits[f'limit_at_{domain.start}']}")
             elif domain.start == -oo:
                 limits['limit_at_-oo'] = sympy.limit(expr, x, domain.start)
                 if isinstance(limits['limit_at_-oo'],AccumBounds):
@@ -72,11 +72,11 @@ def calculate_domain_and_border_limits2(expr,domain)->List:
         else:
             limits['limit_at_left_edge'] = expr.subs(x, domain.start)
             response.append(f"limite en {domain.start} : {limits['limit_at_left_edge']}")
-        
+
         if domain.right_open:
             if "oo" not in str(domain.end):
-                limits[f'limit_at_{domain.end}'] = sympy.limit(expr, x, domain.end, dir='+')
-                response.append(f"limite à droite en {domain.end} : {limits[f'limit_at_{domain.end}']}")
+                limits[f'limit_at_{domain.end}'] = sympy.limit(expr, x, domain.end, dir='-')
+                response.append(f"limite à gauche en {domain.end} : {limits[f'limit_at_{domain.end}']}")
             elif domain.end == oo:
                 limits['limit_at_oo'] = sympy.limit(expr, x, domain.end)
                 if isinstance(limits['limit_at_oo'],AccumBounds):
@@ -87,41 +87,41 @@ def calculate_domain_and_border_limits2(expr,domain)->List:
         else:
             limits['limit_at_right_edge'] = expr.subs(x, domain.end)
             response.append(f"limite en {domain.end} : {limits['limit_at_right_edge']}")
-    
+
     elif domain.is_Union or domain.is_Intersection:
         # Union of intervals
         intervals = domain.args
         for interval in intervals:
             if interval.left_open:
                 if "oo" not in str(interval.start):
-                    limits[f'limit_at_{interval.start}'] = sympy.limit(expr, x, interval.start, dir='-')
-                    response.append(f"limite à gauche en {interval.start} : {limits[f'limit_at_{interval.start}']}")
+                    limits[f'limit_at_{interval.start}'] = sympy.limit(expr, x, interval.start, dir='+')
+                    response.append(f"limite à droite en {interval.start} : {limits[f'limit_at_{interval.start}']}")
                 elif interval.start == -oo:
                     limits['limit_at_-oo'] = sympy.limit(expr, x, interval.start)
                     if isinstance(limits['limit_at_-oo'],AccumBounds):
                         a=limits['limit_at_-oo']
                         response.append(f"La fonction oscille entre {a.min} et {a.max} mais la limite n'existe pas")
-                else:
-                    response.append(f"limite en -oo : {limits['limit_at_-oo']}")
+                    else:
+                        response.append(f"limite en -oo : {limits['limit_at_-oo']}")
             else:
                 limits[f'limit_at_{interval.start}'] = expr.subs(x, interval.start)
                 response.append(f"limite en {interval.start} : {limits[f'limit_at_{interval.start}']}")
 
             if interval.right_open:
                 if "oo" not in str(interval.end):
-                    limits[f'limit_at_{interval.end}'] = sympy.limit(expr, x, interval.end, dir='+')
-                    response.append(f"limite à droite en {interval.end} : {limits[f'limit_at_{interval.end}']}")
+                    limits[f'limit_at_{interval.end}'] = sympy.limit(expr, x, interval.end, dir='-')
+                    response.append(f"limite à gauche en {interval.end} : {limits[f'limit_at_{interval.end}']}")
                 elif interval.end == oo:
                     limits['limit_at_oo'] = sympy.limit(expr, x, interval.end)
                     if isinstance(limits['limit_at_oo'],AccumBounds):
                         a=limits['limit_at_oo']
                         response.append(f"La fonction oscille entre {a.min} et {a.max} mais la limite n'existe pas")
-                else:
-                    response.append(f"limite en oo : {limits['limit_at_oo']}")
+                    else:
+                        response.append(f"limite en oo : {limits['limit_at_oo']}")
             else:
                 limits[f'limit_at_{interval.end}'] = expr.subs(x, interval.end)
                 response.append(f"limite en {interval.end} : {limits[f'limit_at_{interval.end}']}")
-    
+
     return [response, limits]
 
 def get_boundary_point(interval1:Interval|Union, interval2:Interval|Union) -> int | None:
@@ -147,62 +147,36 @@ def get_boundary_point(interval1:Interval|Union, interval2:Interval|Union) -> in
                 return end_first_interval
     return None
 def continuité(expr:Piecewise,boundary_point:int)->array:
-    response=[]
-    f1=expr.args[0][0]
-    f2=expr.args[1][0]
-    limit_at_right=limit(f1,x,boundary_point,dir="+")
-    if limit_at_right:
-        limit_at_left=limit(f2,x,boundary_point,dir="-")
+    f1,f2=(piece[0] for piece in expr.args[:2])
+    left=limit(f1,x,boundary_point,dir="-")
+    right=limit(f2,x,boundary_point,dir="+")
+    value=expr.subs(x,boundary_point)
+    response=[f"limite à gauche en {boundary_point}:{left}",f"limite à droite en {boundary_point}:{right}"]
+    if left.is_finite is True and right.is_finite is True and value.is_finite is True and left==right==value:
+        response.append(f"la fonction est continue en {boundary_point}")
     else:
-        limit_at_right=limit(f1,x,boundary_point,dir="+")
-        limit_at_left=limit(f2,x,boundary_point,dir="-")
-    response.append(f"limite à gauche en {boundary_point}:{limit_at_left}")
-    response.append(f"limite à droite en {boundary_point}:{limit_at_right}")
-    match is_numeric_string(limit_at_left),is_numeric_string(limit_at_right):
-        case True,True:
-            response.append(f"la fonction est continue en {boundary_point}")
-        case False,True:
-            response.append(f"la fonction est continue à droite mais pas à gauche\nElle n'est pas continue en {boundary_point}")
-        case True,False:
-            response.append("la fonction continue à gauche mais pas à droite\nElle n'est pas continue en {boundary_point}")
-        case False,False:
-            response.append(f"La fonction n'est pas continue en {boundary_point}")
-        case _:
-            response.append("Erreur dans le calcul de la continuité")
+        response.append(f"La fonction n'est pas continue en {boundary_point}")
     return response
-         
+
 def Piecewise_dérivabilité(expr:Piecewise,boundary_point:int)->dict:
-    round(boundary_point,3)
-    response=[]
-    f1=expr.args[0][0]
-    f2=expr.args[1][0]
-    limit_at_right=limit(f1,x,boundary_point,dir="+")
-    if limit_at_right:
-        limit_at_left=limit(f2,x,boundary_point,dir="-")
+    f1,f2=(piece[0] for piece in expr.args[:2])
+    value=expr.subs(x,boundary_point)
+    left=limit((f1-value)/(x-boundary_point),x,boundary_point,dir="-")
+    right=limit((f2-value)/(x-boundary_point),x,boundary_point,dir="+")
+    response=[f"limite à gauche en {boundary_point}:{left}",f"limite à droite en {boundary_point}:{right}"]
+    continuous=continuité(expr,boundary_point)[-1].startswith("la fonction est continue")
+    if continuous and left.is_finite is True and right.is_finite is True and left==right:
+        response.append(f"la fonction est dérivable en {boundary_point}")
     else:
-        limit_at_right=limit(f1,x,boundary_point,dir="+")
-        limit_at_left=limit(f2,x,boundary_point,dir="-")
-    response.append(f"limite à gauche en {boundary_point}:{limit_at_left}")
-    response.append(f"limite à droite en {boundary_point}:{limit_at_right}")
-    match is_numeric_string(limit_at_left),is_numeric_string(limit_at_right):
-        case True,True:
-            response.append(f"la fonction est dérivable en {boundary_point}")
-        case False,True:
-            response.append("la fonction est dérivable à droite mais pas à gauche")
-        case True,False:
-            response.append("la fonction est dérivable à gauche mais pas à droite")
-        case False,False:
-            response.append(f"La fonction n'est pas dérivable en {boundary_point}")
-        case _:
-            response.append("Erreur dans le calcul de la dérivabilité")
+        response.append(f"La fonction n'est pas dérivable en {boundary_point}")
     return response
-    
+
 def double_function_main(function1,function1_a,function1_b,function2,function2_a,function2_b,interval_style1,interval_style2):
     expr:Piecewise
     expr,fulldomain,subdomain1,subdomain2=get_piecewise_function_info(
-    function1=function1,function1_a=function1_a,function1_b=function1_b,         
+    function1=function1,function1_a=function1_a,function1_b=function1_b,
     function2=function2,function2_a=function2_a,function2_b=function2_b,
-    interval_style1=interval_style1,interval_style2=interval_style2          
+    interval_style1=interval_style1,interval_style2=interval_style2
     )
     response0=[f"Expression complete:{expr}",
                f"Domaine complet:{format_domain(fulldomain)}",
@@ -246,16 +220,16 @@ def double_function_main(function1,function1_a,function1_b,function2,function2_a
         dériv=Piecewise_dérivabilité(expr,boundary_point)
     response3["continuité"]=cont
     response3["dériv"]=dériv
-    
+
     print(response3)
     final_response={**response1,**response2,**response3}
     return final_response
-    # function1="x**2-4",         
-    # function1_a=-oo,         
-    # function1_b=-2,         
-    # function2="x+1",     
-    # function2_a=-2,         
-    # function2_b=2   
+    # function1="x**2-4",
+    # function1_a=-oo,
+    # function1_b=-2,
+    # function2="x+1",
+    # function2_a=-2,
+    # function2_b=2
 
 
-    
+

@@ -6,7 +6,7 @@ from sympy import oo, sympify,latex
 from fastapi.templating import Jinja2Templates
 import os
 from algorythm import main,format_domain
-from db import insert_feedback
+from db import insert_feedback, log_calculation
 from double_functions import double_function_main,format_expression_for_mathjax
 
 app = FastAPI()
@@ -61,10 +61,12 @@ async def feedback(answer:str=Form(...),suggestion:str=Form(...)):
 @app.post("/calculate/étude",response_class=HTMLResponse)
 async def étude(fonction: str = Form(...)):
     try:
-        response_dict=main(expression=fonction)   
-    except:
-        return HTMLResponse(content="<h2>Erreur,vérifiez comment vous avez écrit votre fonction</h2>") 
-    return HTMLResponse(content=generate_html(response_dict))
+        with log_calculation("single", fonction=fonction):
+            response_dict = main(expression=fonction)
+            return HTMLResponse(content=generate_html(response_dict))
+    except Exception:
+        return HTMLResponse(content="<h2>Erreur,vérifiez comment vous avez écrit votre fonction</h2>")
+
 
 @app.post("/calculate/piecewise-étude")
 async def receive_piecewise_data(request:Request,
@@ -78,27 +80,24 @@ async def receive_piecewise_data(request:Request,
     interval_style1:str=Form(...),
     interval_style2:str=Form(...)
 ):
-    function1_a, function1_b, function2_a, function2_b = [
-    -oo if var == "-oo" else oo if "oo" in str(var) else int(var) 
-    for var in [function1_a, function1_b, function2_a, function2_b]
-    ]
-    print(sympify(function1))
-    print(function1_a)
-    print(function1_b)
-    print(sympify(function2))
-    print(function2_a)    
-    print(function2_b)
-    print(interval_style1)
-    print(interval_style2)
-    data:dict=double_function_main(
-        function1,function1_a,function1_b,function2,function2_a,function2_b,interval_style1,interval_style2
+    with log_calculation(
+        "piecewise",
+        function1=function1, function1_a=function1_a, function1_b=function1_b,
+        function2=function2, function2_a=function2_a, function2_b=function2_b,
+        interval_style1=interval_style1, interval_style2=interval_style2,
+    ):
+        function1_a, function1_b, function2_a, function2_b = [
+            -oo if var == "-oo" else oo if "oo" in var else int(var)
+            for var in [function1_a, function1_b, function2_a, function2_b]
+        ]
+        data = double_function_main(
+            function1, function1_a, function1_b, function2, function2_a, function2_b,
+            interval_style1, interval_style2,
         )
-    data.update({"request":request})
-    if as_json:
-        return JSONResponse(content=data)
-    else:
-        return templates.TemplateResponse("/components/piecewiseresult.html",context=data)
-        
+        if as_json:
+            return JSONResponse(content=data)
+        return templates.TemplateResponse(request, "components/piecewiseresult.html", context=data)
+
 
 @app.get("/getintervalstyleselector",response_class=HTMLResponse)
 async def get_interval_style_selector(request:Request):

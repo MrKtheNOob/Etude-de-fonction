@@ -119,8 +119,8 @@ def calculate_domain_and_border_limits(expression)->List:
         # Single interval
         if domain.left_open:
             if "oo" not in str(domain.start):
-                limits[f'limit_at_{domain.start}'] = sympy.limit(expr, x, domain.start, dir='-')
-                response.append(f"limite à gauche en {domain.start} : {limits[f'limit_at_{domain.start}']}")
+                limits[f'limit_at_{domain.start}'] = sympy.limit(expr, x, domain.start, dir='+')
+                response.append(f"limite à droite en {domain.start} : {limits[f'limit_at_{domain.start}']}")
             elif domain.start == -oo:
                 limits['limit_at_-oo'] = sympy.limit(expr, x, domain.start)
                 if isinstance(limits['limit_at_-oo'],AccumBounds):
@@ -134,8 +134,8 @@ def calculate_domain_and_border_limits(expression)->List:
         
         if domain.right_open:
             if "oo" not in str(domain.end):
-                limits[f'limit_at_{domain.end}'] = sympy.limit(expr, x, domain.end, dir='+')
-                response.append(f"limite à droite en {domain.end} : {limits[f'limit_at_{domain.end}']}")
+                limits[f'limit_at_{domain.end}'] = sympy.limit(expr, x, domain.end, dir='-')
+                response.append(f"limite à gauche en {domain.end} : {limits[f'limit_at_{domain.end}']}")
             elif domain.end == oo:
                 limits['limit_at_oo'] = sympy.limit(expr, x, domain.end)
                 if isinstance(limits['limit_at_oo'],AccumBounds):
@@ -153,30 +153,30 @@ def calculate_domain_and_border_limits(expression)->List:
         for interval in intervals:
             if interval.left_open:
                 if "oo" not in str(interval.start):
-                    limits[f'limit_at_{interval.start}'] = sympy.limit(expr, x, interval.start, dir='-')
-                    response.append(f"limite à gauche en {interval.start} : {limits[f'limit_at_{interval.start}']}")
+                    limits[f'limit_at_{interval.start}'] = sympy.limit(expr, x, interval.start, dir='+')
+                    response.append(f"limite à droite en {interval.start} : {limits[f'limit_at_{interval.start}']}")
                 elif interval.start == -oo:
                     limits['limit_at_-oo'] = sympy.limit(expr, x, interval.start)
                     if isinstance(limits['limit_at_-oo'],AccumBounds):
                         a=limits['limit_at_-oo']
                         response.append(f"La fonction oscille entre {a.min} et {a.max} mais la limite n'existe pas")
-                else:
-                    response.append(f"limite en -oo : {limits['limit_at_-oo']}")
+                    else:
+                        response.append(f"limite en -oo : {limits['limit_at_-oo']}")
             else:
                 limits[f'limit_at_{interval.start}'] = expr.subs(x, interval.start)
                 response.append(f"limite en {interval.start} : {limits[f'limit_at_{interval.start}']}")
 
             if interval.right_open:
                 if "oo" not in str(interval.end):
-                    limits[f'limit_at_{interval.end}'] = sympy.limit(expr, x, interval.end, dir='+')
-                    response.append(f"limite à droite en {interval.end} : {limits[f'limit_at_{interval.end}']}")
+                    limits[f'limit_at_{interval.end}'] = sympy.limit(expr, x, interval.end, dir='-')
+                    response.append(f"limite à gauche en {interval.end} : {limits[f'limit_at_{interval.end}']}")
                 elif interval.end == oo:
                     limits['limit_at_oo'] = sympy.limit(expr, x, interval.end)
-                    if isinstance(limits['limit_at_-oo'],AccumBounds):
-                        a=limits['limit_at_-oo']
+                    if isinstance(limits['limit_at_oo'],AccumBounds):
+                        a=limits['limit_at_oo']
                         response.append(f"La fonction oscille entre {a.min} et {a.max} mais la limite n'existe pas")
-                else:
-                    response.append(f"limite en oo : {limits['limit_at_oo']}")
+                    else:
+                        response.append(f"limite en oo : {limits['limit_at_oo']}")
             else:
                 limits[f'limit_at_{interval.end}'] = expr.subs(x, interval.end)
                 response.append(f"limite en {interval.end} : {limits[f'limit_at_{interval.end}']}")
@@ -264,28 +264,15 @@ def dérivabilité(expression,domain):
     except:
         response.append("Erreur lors du calcul de la dérivée")
         return response
-   # Find critical points where the derivative is zero if 0 is its domain
-    
-    if domain_f_prime.contains(0):
-        try:
-            critical_points = solve(f_prime, x)
-        except:
-            response.append(f"Impossible de résoudre {f_prime} pour savoir la monotonie de la dérivée")
-            critical_points=[]
-        #sympy can sometimes tweak out and return a complex number to an expression that doesn't have complex numbers
-        critical_points = [point for point in critical_points if point.is_real]
-    
-        if not len(critical_points)==0:
-            response.append(f"La fonction admet une tangente horizontale aux points :{critical_points}")
-        print("La fonction admet une tangente horizontale aux points :")
-        for point in critical_points:
-            # Check if the critical point is in the domain
-            if domain_f_prime.contains(point):
-                print(f"   x={point}")
-    else:
-        response.append("0 n'appartient pas au domain de la dérivée donc la fonction n'admet pas de tangente horizontalle")
-        print("0 n'appartient pas au domain de la dérivée donc la fonction n'admet pas de tangente horizontalle")
+    # Find zeros of f' (the value 0 need not belong to the domain of f').
+    try:
+        critical_points = solve(f_prime, x)
+    except Exception:
+        response.append(f"Impossible de résoudre {f_prime} pour savoir la monotonie de la dérivée")
         critical_points=[]
+    critical_points = [point for point in critical_points if point.is_real and domain_f_prime.contains(point)]
+    if critical_points:
+        response.append(f"La fonction admet une tangente horizontale aux points :{critical_points}")
     # Check where the function is differentiable and where it's not
     if domain == domain_f_prime:
         response.append(f"La fonction est dérivable sur l'entiereté du domaine de défnition.")
@@ -328,7 +315,7 @@ def print_dict_pretty(d)->None:
                 print(f"  - {item}")
         else:
             print(f"{key}: {value}")
-#il reste la continuité monotonie
+# Monotonicity is included in dérivabilité; report continuity separately.
 def main(expression:str)->dict:
     full_response={}
     limites_aux_bornes,limits,domain=calculate_domain_and_border_limits(expression)
@@ -341,6 +328,7 @@ def main(expression:str)->dict:
     full_response["branches infinies"]=bi
     full_response[r"branches infinies sans \(\infty\)"]=bi_sans_oo
     full_response["dérivabilité"]=dériv
+    full_response["continuité"]=[f"La fonction est continue sur {format_domain(domain)}"]
     #made this so that None appears on the frontend
     format_to_None(full_response)
     print_dict_pretty(full_response)
