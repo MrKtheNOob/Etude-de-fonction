@@ -1,35 +1,44 @@
-import pymysql
-from dotenv import load_dotenv
 import os
-timeout = 10
+import sqlite3
+from contextlib import closing
 
-def connect_to_db():
-    connection = pymysql.connect(
-    charset="utf8mb4",
-    connect_timeout=timeout,
-    cursorclass=pymysql.cursors.DictCursor,
-    db=os.getenv("DB_NAME"),
-    host=os.getenv("HOST"),
-    password=os.getenv("PASSWORD"),
-    read_timeout=timeout,
-    port=int(os.getenv("DB_PORT")),
-    user=os.getenv("DB_USER"),
-    write_timeout=timeout,
-    )
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Path to the SQLite file; override with DB_PATH (e.g. a mounted volume in Docker)
+DB_PATH = os.getenv("DB_PATH", "feedback.db")
+TIMEOUT = 10
+
+
+def connect_to_db() -> sqlite3.Connection:
+    connection = sqlite3.connect(DB_PATH, timeout=TIMEOUT)
+    connection.row_factory = sqlite3.Row  # rows behave like dicts
     return connection
-#made a mistake in creating the db table 
-#thats why the function might not make sense
-def insert_feedback(answer:str, suggestion:str):
-    if len(suggestion)==0:
-        suggestion="None"
-    load_dotenv()
-    connection = connect_to_db()
-    name=answer
-    try:
-        with connection.cursor() as cursor:
-            sql_insert = "INSERT INTO feedback2 (name, suggestion) VALUES (%s, %s)"
-            cursor.execute(sql_insert, (name, suggestion))
-            connection.commit()  # Save changes
-    finally:
-        connection.close()    
-    
+
+
+def init_db() -> None:
+    with closing(connect_to_db()) as connection, connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS feedback (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                answer     TEXT NOT NULL,
+                suggestion TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+
+def insert_feedback(answer: str, suggestion: str) -> None:
+    if len(suggestion) == 0:
+        suggestion = "None"
+    with closing(connect_to_db()) as connection, connection:
+        connection.execute(
+            "INSERT INTO feedback (answer, suggestion) VALUES (?, ?)",
+            (answer, suggestion),
+        )
+
+
+init_db()
